@@ -211,6 +211,7 @@ site.use(feed({
   },
 }));
 site.copy("assets");
+site.copy("parts.html");
 site.copy("404.html");
 site.use(sitemap());
 site.use(search());
