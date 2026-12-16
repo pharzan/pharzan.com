@@ -1681,3 +1681,121 @@
     gap: 0.5rem;
   }
 }
+
+/* ===== Interactive 3D Model Viewer & Photo Placeholders ===== */
+.me-page .model-viewer {
+  margin: 1.5em 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--code-bg);
+}
+
+.me-page .model-viewer-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 360px;
+}
+
+.me-page .model-viewer-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.me-page .model-viewer-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.me-page .model-viewer-status[hidden] {
+  display: none;
+}
+
+.me-page .model-viewer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.me-page .model-viewer-group {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.me-page .model-viewer-btn {
+  appearance: none;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.3rem 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  cursor: pointer;
+}
+
+.me-page .model-viewer-group .model-viewer-btn {
+  border: 0;
+  border-radius: 0;
+}
+
+.me-page .model-viewer-group .model-viewer-btn + .model-viewer-btn {
+  border-left: 1px solid var(--border);
+}
+
+.me-page .model-viewer-btn:hover {
+  border-color: var(--accent);
+}
+
+.me-page .model-viewer-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+
+.me-page .model-viewer-hint {
+  margin-left: auto;
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
+.me-page .photo-placeholder {
+  margin: 1.5em 0;
+  padding: 1rem 1.1rem;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.me-page .photo-placeholder strong {
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .me-page .model-viewer-stage {
+    min-height: 300px;
+  }
+
+  .me-page .model-viewer-hint {
+    margin-left: 0;
+    width: 100%;
+  }
+}
