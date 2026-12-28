@@ -406,19 +406,111 @@ Re-probing the `11×11` mesh (`X = 10..203`, `Y = 10..220`) shifted the mesh ran
 ### Quick Cura tip for testing just the right side
 Instead of waiting 23 minutes for a Raft-heavy multi-square print, drop a single cube from Cura's **Calibration Shapes** plugin, uncheck **Uniform Scaling**, scale it to **`25 × 190 × 0.2 mm`** along the right edge (or 5 `25 × 25 × 0.2 mm` squares), and set **Build Plate Adhesion Type → `None`**. It slices to 1 layer and prints in ~4–5 minutes.
 
-<figure style="border: 2px dashed var(--border); padding: 2em 1.5em; text-align: center; background: var(--code-bg); margin: 1.5em 0;">
-  <p style="margin: 0; font-weight: 700; color: var(--accent);">[ Placeholder: Final Post-X=203-Mesh Test Print ]</p>
-  <p style="margin: 0.5em 0 0; color: var(--muted); font-size: 0.9em;">Drop <code>ender-s1-pro-bed-leveling-final.jpg</code> into <code>assets/images/</code> after printing with the 7-point twist + X=10..203 11×11 mesh saved.</p>
+<figure>
+  <img class="wide-crop" src="/assets/images/ender-s1-pro-bed-leveling-final.jpg" alt="Clean direct-to-PEI first layer on the Ender-3 S1 Pro printed at 210 C nozzle, 65 C bed, 0.24 mm initial layer height, 120% line width, and 80 mm/s travel speed with the 11x11 X=10..203 saved mesh" />
+  <figcaption>Clean direct-to-PEI first layer: 210 °C / 65 °C, 0.24 mm initial layer, 120% line width, 80 mm/s initial travel, and the 11×11 (X = 10..203) saved mesh.</figcaption>
 </figure>
 
 ---
 
-## Quick Reference Cheat Sheet
+## Complete Working Settings Reference (Cura + Klipper + Mainsail)
 
-### Key `printer.cfg` sections
+### 1. Cura Machine Settings & Start/End G-Code
+
+- **Dimensions:** `X (Width): 220.0 mm`, `Y (Depth): 220.0 mm`, `Z (Height): 270.0 mm`
+- **Build plate shape:** Rectangular (`Origin at center`: unchecked, `Heated bed`: checked)
+- **G-code flavor:** `Marlin`
+
+**Start G-code** (uses `klipper-macros` phases—no changes needed when switching between adaptive and saved meshes):
+```gcode
+M190 S0
+M109 S0
+_PRINT_START_PHASE_INIT EXTRUDER={material_print_temperature_layer_0} BED={material_bed_temperature_layer_0} NOZZLE_SIZE={machine_nozzle_size}
+_PRINT_START_PHASE_PREHEAT
+_PRINT_START_PHASE_PROBING
+_PRINT_START_PHASE_EXTRUDER
+_PRINT_START_PHASE_PURGE
+```
+
+**End G-code:**
+```gcode
+PRINT_END
+```
+
+---
+
+### 2. Cura Print Profile Settings (Direct-to-PEI PLA)
+
+These are the exact Cura settings that produced the clean direct-to-PEI first layer above:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| **Layer Height** | `0.20 mm` | Standard quality |
+| **Initial Layer Height** | `0.24 mm` | Absorbs `±0.03 mm` variance without scraping or peeling |
+| **Initial Layer Line Width** | `120%` (`0.48 mm`) | Pushes molten PLA firmly into textured PEI valleys |
+| **Printing Temp (Initial / Normal)** | `210 °C` / `200 °C` | Extra flow on layer 1 for grip, cooler above for clean bridging |
+| **Build Plate Temp (Initial / Normal)** | `65 °C` / `60 °C` | Stronger PEI adhesion on layer 1 |
+| **Build Plate Adhesion** | `Brim` | Holds corners; enable **Brim Only on Outside** to keep inner slots clean |
+| **Skin Overlap Percentage** | `20–25%` | Prevents pinholes where diagonal skin meets walls |
+| **Combing Mode** | `Not in Skin` | Stops travel moves from dragging wisps across open holes |
+| **Initial Layer Speed** | `20 mm/s` | Slow, reliable first-layer laydown |
+| **Initial Layer Travel Speed** | `80 mm/s` | Down from `150 mm/s` so rapid moves don't snag small cutout corners |
+| **Top/Bottom / Walls / Infill Speeds** | `35` / `50` / `70 mm/s` | Balanced speed (`Support Speed: 50 mm/s`) |
+| **Infill** | `15%` Quarter Cubic (`0.48 mm` line width) | Rigid internal structure without long print times |
+| **Retraction (Sprite Direct Drive)** | `0.8 mm` @ `40 mm/s` (`F2400`) | Clean retractions without heat creep |
+| **Raft Air Gap** *(if using a raft)* | `0.18–0.20 mm` | Smooths out the bumpy bottom caused by Cura's `0.30 mm` default |
+
+---
+
+### 3. Klipper `printer.cfg` Reference
+
 ```ini
 [stepper_x]
+step_pin: PC2
+dir_pin: PB9
+enable_pin: !PC3
+microsteps: 16
+rotation_distance: 40
+endstop_pin: !PA5
 position_max: 250                  # +15 mm verified safe travel past stock 235
+position_min: -5
+position_endstop: -5
+homing_speed: 50
+
+[stepper_y]
+step_pin: PB8
+dir_pin: PB7
+enable_pin: !PC3
+microsteps: 16
+rotation_distance: 40
+endstop_pin: !PA6
+position_endstop: -8
+position_max: 235
+position_min: -8
+homing_speed: 50
+
+[stepper_z]
+step_pin: PB6
+dir_pin: !PB5
+enable_pin: !PC3
+microsteps: 16
+rotation_distance: 8
+endstop_pin: probe:z_virtual_endstop
+position_max: 270
+position_min: -4
+
+[bltouch]
+sensor_pin: ^PC14
+control_pin: PC13
+x_offset: -46.8                    # Zero Y-Offset CR Touch mount
+y_offset: 0
+#z_offset: 0
+probe_with_touch_mode: true
+stow_on_each_sample: false
+samples: 2
+samples_result: median
+samples_tolerance: 0.02
+samples_tolerance_retries: 3
 
 [bed_mesh]
 speed: 120
@@ -435,20 +527,63 @@ calibrate_start_x: 30
 calibrate_end_x: 200
 calibrate_y: 110
 
+[safe_z_home]
+home_xy_position: 164.3, 117.5
+speed: 75
+z_hop: 10
+z_hop_speed: 5
+
+[screws_tilt_adjust]
+screw1: 67, 29
+screw1_name: front left screw
+screw2: 234, 29
+screw2_name: front right screw
+screw3: 234, 198
+screw3_name: rear right screw
+screw4: 67, 198
+screw4_name: rear left screw
+horizontal_move_z: 10
+speed: 120
+screw_thread: CW-M4
+
 [gcode_macro _km_options]
 variable_start_home_z_at_temp: True
 variable_start_level_bed_at_temp: True
 variable_start_try_saved_surface_mesh: True   # Auto-load saved 11x11 'default' mesh
 variable_start_extruder_preheat_scale: 0.7    # Preheat nozzle to ~70% while bed heats
-variable_start_purge_length: 30
-variable_start_end_park_y: 230
+variable_start_purge_length: 30               # Slightly longer for better nozzle cleaning
+variable_start_end_park_y: 230                # Don't hit the back of the printer
 gcode:
+
+[gcode_macro _km_mesh_if_needed]
+gcode:
+  {% if not printer.bed_mesh.profile_name %}
+    BED_MESH_CALIBRATE ADAPTIVE=1
+  {% endif %}
 ```
 
-### Handy Mainsail Console Commands
+**Calibrated `SAVE_CONFIG` summary:**
+- **`[bltouch]` `z_offset`:** `0.317`
+- **`[input_shaper]`:** `mzv` @ `64.4 Hz` (X) / `ei` @ `53.2 Hz` (Y)
+- **`[axis_twist_compensation]` (7-point):** `z_compensations = -0.007500, 0.010000, -0.011250, 0.005000, 0.010000, 0.015000, -0.021250`
+- **`[bed_mesh default]`:** `11×11` (`X = 10.0..203.0`, `Y = 10.0..220.0`, range `-0.108` to `+0.179 mm`)
+
+---
+
+### 4. Mainsail & `variables.cfg` Reference
+
+`klipper-macros` stores the active surface Z-offset in `~/printer_data/config/variables.cfg` (currently `-0.045 mm` for `default`):
+
+```ini
+[Variables]
+bed_surfaces = {'active': 'default', 'available': {'default': {'offset': -0.045}}, 'endstop_z': 0.0, 'probe_z': 2.61}
+```
+
+Handy Mainsail console commands:
 ```gcode
 M114                         ; Print current X, Y, Z coordinates
 SET_SURFACE_ACTIVE           ; Show active bed surface and saved Z offset
-SET_GCODE_OFFSET Z=-0.020    ; Set/save active surface Z offset in klipper-macros
+SET_GCODE_OFFSET Z_ADJUST=-0.02  ; Nudge active surface Z offset down 0.02 mm
 BED_MESH_CLEAR               ; Disable mesh temporarily for raw nozzle paper tests
+SAVE_CONFIG                  ; Persist BLTouch, twist, or bed mesh calibration
 ```
