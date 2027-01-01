@@ -135,8 +135,8 @@ One Armbian rule to keep in mind: don't click "Update System Packages" in Mainsa
 
 With Armbian stable on `192.168.1.200`, I migrated my entire Ender-3 S1 Pro setup off my workstation:
 
-1. **Core stack:** `klipper`, `moonraker`, `mainsail`, `nginx`, `klipper-macros`, and `octoeverywhere` running under `systemd`.
-2. **USB Webcam (`ustreamer`):** Configured `ustreamer.service` for my `Suyin HD Camera` (`1280×720 @ 15fps`) behind nginx's `/webcam/` proxy so Mainsail, OctoEverywhere, and the DWIN screen all share one feed.
+1. **Core stack:** `klipper`, `moonraker`, `mainsail`, `nginx`, and `klipper-macros` running under `systemd`. I initially ran `octoeverywhere` for remote access too, but later replaced it with Tailscale so I can just reach the box directly on my private network.
+2. **USB Webcam (`ustreamer`):** Configured `ustreamer.service` for my `Suyin HD Camera` (`1280×720 @ 15fps`) behind nginx's `/webcam/` proxy so Mainsail and the DWIN screen share one feed.
 3. **PolKit / PackageKit cleanup:** Installed `packagekit` and refreshed Moonraker's update cache (`POST /machine/update/refresh?name=system`) to clear the Mainsail PolicyKit warnings.
 4. **Auto-detecting ADXL345 accelerometer:** Klipper refuses to start if `[mcu adxl]` is in `printer.cfg` while the USB accelerometer is unplugged. Adding a `udev` rule (`/etc/udev/rules.d/99-klipper-adxl.rules`), `/usr/local/bin/sync-klipper-adxl.sh`, and an `ExecStartPre` hook in `klipper.service` toggles `adxl_active.cfg` automatically depending on whether the Mellow Fly-ADXL345 (`usb-Klipper_rp2040_*`) is plugged in.
 
