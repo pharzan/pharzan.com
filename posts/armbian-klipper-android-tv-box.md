@@ -1,7 +1,7 @@
 ---
 layout: layout.vto
 title: Turning a Cheap S905L3A Android TV Box Into a Dedicated Klipper Host
-description: "How I booted Armbian Debian 12 on a Kinhank Super Console X2 Pro (Amlogic S905L3A / 5800-2AMBA04) without a reset button or working UART, debugged its RTL8822CS SDIO Wi-Fi lockups, and migrated Klipper, Moonraker, Mainsail, ustreamer, and auto-detecting ADXL345."
+description: "How I booted Armbian Debian 12 on a Kinhank Super Console X2 Pro (Amlogic S905L3A / 5800-2AMBA04) without a reset button or working UART, fixed its RTL8822CS SDIO Wi-Fi lockups, and migrated Klipper, Moonraker, Mainsail, ustreamer, and auto-detecting ADXL345."
 bodyClass: me-page
 date: 2026-12-28 20:50
 tags: [linux, armbian, klipper, 3d-printing, hardware, embedded, amlogic, diy]
@@ -10,7 +10,7 @@ imageAlt: "AliExpress listing image for the Kinhank Super Console X2 Pro Android
 ---
 # Turning a Cheap S905L3A Android TV Box Into a Dedicated Klipper Host
 
-This project didn't start with a touchscreen—it started with a **Kinhank Super Console X2 Pro** Android TV box sitting in a drawer gathering dust. Rather than buying another Raspberry Pi, I wanted to put that hardware to use as a dedicated Linux host for Klipper next to my Ender-3 S1 Pro ([and later used it to revive the printer's stock screen too](/posts/ender-s1-pro-klipper-touchscreen-esp32/)).
+I bought a **Kinhank Super Console X2 Pro** Android TV box a while ago and it wasn't as fun as I thought it would be, so it was sitting in a drawer gathering dust. Raspberry Pis are expensive these days and I needed something to run Klipper on so my laptop wouldn't be tied to the Ender-3 S1 Pro while it printed (and later I used it to [revive the printer's stock screen too](/posts/ender-s1-pro-klipper-touchscreen-esp32/)).
 
 Here is what's actually inside the box:
 
@@ -28,12 +28,12 @@ Here is what's actually inside the box:
 
 ## Why Previous Attempts Failed
 
-I had actually tried putting Linux on this box **several times before**—hunting for the right image and trying to coax the bootloader into starting from microSD—and failed every time. This time I decided to bring AI into the loop to see if we could debug the boot chain systematically.
+I had actually tried putting Linux on this box **several times before**—hunting for the right image and trying to coax the bootloader into starting from microSD—and failed every time. This time I decided to bring AI into the loop to see if we could debug the boot chain and find a way.
 
-Two hardware quirks immediately explained why blind trial-and-error hadn't worked:
+What I tried that hadn't worked:
 
 1. **No hidden boot/reset switch:** Unlike most Amlogic TV boxes, this board didn't have the usual recessed reset button inside the AV jack to force microSD boot.
-2. **Silent `JM01` UART pads:** I soldered three wires (`GND`, `RX`, `TX`) to the `JM01` header and verified my CH340G USB-TTL adapter with an `RX↔TX` loopback (`LOOPBACK_OK_98765`), while keeping `VCC` disconnected so it wouldn't back-power the board. Even so, `JM01` stayed at **0 bytes**—likely unpopulated series resistors or disabled UART in the factory bootloader.
+2. **Silent `JM01` UART pads:** I soldered three wires (`GND`, `RX`, `TX`) to the `JM01` header and verified my CH340G USB-TTL adapter with an `RX↔TX` loopback (`LOOPBACK_OK_98765`), while keeping `VCC` disconnected so it wouldn't back-power the board, but `JM01` stayed at **0 bytes** (likely unpopulated series resistors or disabled UART in the factory bootloader).
 
 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin:1.5em 0;">
   <figure style="margin:0;">
@@ -57,14 +57,14 @@ With Amlogic `S905L3A` boxes, a generic ARM64 ISO won't boot—you need an image
 - **Base OS image:** `ophub` **Armbian Debian 12 (Bookworm) `aarch64` server** build for Amlogic **`s905l3a`** (kernel `6.1.159` / `6.1.194-ophub`), flashed to microSD (`BOOT` + `ROOTFS`).
 - **Required `BOOT` partition files:**
   - `u-boot-e900v22c.bin` copied to `u-boot.ext`
-  - `extlinux/extlinux.conf` pointing to `/dtb/amlogic/meson-g12a-s905l3a-e900v22c.dtb`
+  - Rename `extlinux/extlinux.conf.bak` to `extlinux/extlinux.conf` pointing to `/dtb/amlogic/meson-g12a-s905l3a-e900v22c.dtb`
   - **`cfgload`** (copied from `s905_autoscript`)—the missing piece that stock U-Boot actually looks for
 
 ---
 
 ## Cracking the Boot Chain Over Network ADB
 
-Instead of guessing SD card files blind, I plugged the box into wired Ethernet (`192.168.1.74`) and gave AI access over **network ADB** (`:5555`). Because the box shipped with a **`userdebug` Android 9** build (`google/walleye/walleye`), it exposed **root ADB** right over the network:
+I plugged the box into wired Ethernet (`192.168.1.74`) and gave AI access over **network ADB** (`:5555`). Because the box shipped with a **`userdebug` Android 9** build (`google/walleye/walleye`), it exposed **root ADB** right over the network:
 
 1. **Connect over root ADB:**
    ```bash
@@ -111,19 +111,23 @@ Instead of guessing SD card files blind, I plugged the box into wired Ethernet (
 
 ---
 
-## The `RTL8822CS` Wi-Fi Deep Dive (What Worked, What Broke)
+## Fixing the `RTL8822CS` Wi-Fi Lockups
 
-Out of the box, `wlan0` didn't come up because the `e900v22c` DTB didn't enable the 32 kHz PWM clock for the `RTL8822CS` SDIO module. Patching `pwm@19000` (`wifi32k` → `sdio-pwrseq`) in `/boot/dtb/amlogic/meson-g12a-s905l3a-e900v22c.dtb` brought `wlan0` right up on static IP `192.168.1.200`.
+Out of the box, `wlan0` didn't come up because the `e900v22c` DTB didn't enable the 32 kHz PWM clock for the `RTL8822CS` SDIO module. Patching `pwm@19000` (`wifi32k` → `sdio-pwrseq`) in `/boot/dtb/amlogic/meson-g12a-s905l3a-e900v22c-wifi.dtb` brought `wlan0` up on static IP `192.168.1.200`.
 
-Then I **stress-tested** it—and I'm glad I did:
+At idle it stayed connected fine, so it looked done at first. Under any real traffic (even a ~25 KB burst over SSH, `apt-get`, or a 20 MB `scp`), `wlan0` locked up completely until a power cycle. Turning off deep power-save (`disable_lps_deep=y`), capping the SDIO bus at 50 MHz, and moving to `6.1.194-ophub` didn't stop it. Trying kernel `6.12.121` halted in the older 2022 `u-boot-e900v22c.bin`, so I had to restore `6.1.159` from `/ddbr/backup/6.1.159`.
 
-- **At idle**, `wlan0` stayed up for 20+ minutes with zero errors.
-- **Under sustained downloads** (`apt-get`, `pip install numpy`, or a `20 MB` bidirectional `scp` test), the `rtw88_sdio` driver hit a kernel SDIO interrupt bug (`rtw_sdio_rx_skb` inside `ksdioirqd`) and froze the network stack.
-- **What we tested:** `rtw88_core.disable_lps_deep=Y`, capping the SDIO bus at `50 MHz` (`0x2faf080` in the DTB), upgrading to `6.1.194-ophub`, and testing `6.12.121` (which halted inside the older 2022 `u-boot-e900v22c.bin`, forcing a quick restore from `/ddbr/backup/6.1.159` on the SD card).
+The real cause was that `6.1.x-ophub`'s in-tree `rtw88_sdio` driver was missing `host->max_req_size` RX clamping (Amlogic G12A's `sd@ffe03000` uses `amlogic,dram-access-quirk` with a 1536-byte internal SRAM buffer) and `__skb_pad` TX zeroing.
 
-**The takeaway:** Onboard `rtw88_sdio` on `6.1.x` handles light Mainsail traffic and SSH fine, but **plug in wired Ethernet for system updates or large transfers** (or use a cheap USB Wi-Fi dongle to bypass the Amlogic SDIO bus completely).
+What fixed it for good:
 
-Also, one critical Armbian rule: **never** click "Update System Packages" in Mainsail. Armbian intentionally holds four boot-critical packages (`apt-mark showhold`), including `armbian-bsp-cli-odroidn2-current` and `armbian-firmware`—upgrading them blindly can break your DTB/boot chain.
+1. Copied the out-of-tree `lwfinger/rtw88` source onto the box over wired LAN, rebuilt `/usr/src/linux-headers-6.1.194-ophub/scripts/mod/modpost` natively for Bookworm's glibc, and compiled/installed `rtw_core.ko`, `rtw_sdio.ko`, `rtw_8822c.ko`, and `rtw_8822cs.ko`.
+2. Blacklisted the in-tree `rtw88_*` modules in `/etc/modprobe.d/blacklist-rtw88-intree.conf` and kept `options rtw_core disable_lps_deep=y` in `/etc/modprobe.d/rtw88.conf`.
+3. Dropped `sd@ffe03000`'s `max-frequency` in `meson-g12a-s905l3a-e900v22c-wifi.dtb` from 50 MHz (`0x2faf080`) down to 25 MHz (`0x17d7840`).
+
+After rebooting, a 100 MB upload and 100 MB download SHA-256 test over `wlan0` finished with zero drops and persisted across reboots. (If upgrading to kernel `6.6+` later, the fix is upstream, so `/etc/modprobe.d/blacklist-rtw88-intree.conf` should be removed.)
+
+One Armbian rule to keep in mind: don't click "Update System Packages" in Mainsail. PackageKit ignores `apt-mark hold`, and Armbian intentionally holds four boot-critical packages (`armbian-bsp-cli-odroidn2-current`, `u-boot-tools`, `initramfs-tools`, and `initramfs-tools-core`). Run `apt-get upgrade` over SSH instead.
 
 ---
 
@@ -134,6 +138,6 @@ With Armbian stable on `192.168.1.200`, I migrated my entire Ender-3 S1 Pro setu
 1. **Core stack:** `klipper`, `moonraker`, `mainsail`, `nginx`, `klipper-macros`, and `octoeverywhere` running under `systemd`.
 2. **USB Webcam (`ustreamer`):** Configured `ustreamer.service` for my `Suyin HD Camera` (`1280×720 @ 15fps`) behind nginx's `/webcam/` proxy so Mainsail, OctoEverywhere, and the DWIN screen all share one feed.
 3. **PolKit / PackageKit cleanup:** Installed `packagekit` and refreshed Moonraker's update cache (`POST /machine/update/refresh?name=system`) to clear the Mainsail PolicyKit warnings.
-4. **Auto-detecting ADXL345 accelerometer:** Klipper refuses to start if `[mcu adxl]` is in `printer.cfg` while the USB accelerometer is unplugged. Adding a `udev` rule (`/etc/udev/rules.d/99-klipper-adxl.rules`) + `/usr/local/bin/sync-klipper-adxl.sh` automatically includes or comments out `adxl.cfg` based on whether the Mellow Fly-ADXL345 (`usb-Klipper_rp2040_*`) is plugged in.
+4. **Auto-detecting ADXL345 accelerometer:** Klipper refuses to start if `[mcu adxl]` is in `printer.cfg` while the USB accelerometer is unplugged. Adding a `udev` rule (`/etc/udev/rules.d/99-klipper-adxl.rules`), `/usr/local/bin/sync-klipper-adxl.sh`, and an `ExecStartPre` hook in `klipper.service` toggles `adxl_active.cfg` automatically depending on whether the Mellow Fly-ADXL345 (`usb-Klipper_rp2040_*`) is plugged in.
 
 From there, the box had a clean USB port left over—which became the host for the [ESP32-C3 + stock DWIN touchscreen setup](/posts/ender-s1-pro-klipper-touchscreen-esp32/).
