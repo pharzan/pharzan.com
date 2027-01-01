@@ -95,31 +95,43 @@ Flipping the architecture fixed both problems at once:
 
 ## Designing & Flashing a Custom 12-Page DWIN UI
 
-The Ender-3 S1 Pro screen uses DWIN's **T5L DGUS II** engine (`272×480` portrait canvas). Instead of hand-hex-editing DGUS tables, I built the UI pipeline from:
+The Ender-3 S1 Pro screen uses DWIN's **T5L DGUS II** engine (`480×800` portrait canvas). Instead of hand-hex-editing DGUS tables, I built the UI pipeline from:
 
 1. **Background PNGs** (`page0_boot.png` through `page11_webcam.png`) laid out in FigCraft.
 2. **`ui/project.yaml`**, defining every `return_key` touch box (`VP 0x2000`) and text/graphics VP (`0x1100..0x6000`).
 3. **`dwin-go`**, compiling the assets into `out/DWIN_SET/` (`13_touch.bin`, `14_display.bin`, `22_init.bin`, font bins, and `.icl` image packs).
 4. **`ui/uart_flash.py`**, which streams `32 KB` blocks to staging VP `0x8000` and triggers T5L flash writes via `0x00AA`—so I can update touch hitboxes or display descriptors **over UART** without pulling the microSD card out of the back of the screen.
 
-<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin:1.5em 0;">
-  <figure style="margin:0;">
-    <img src="/assets/images/ender-screen-page1-home.png" alt="Page 1 Home screen showing nozzle/bed temperatures, live graph, fan toggle, and 6-tab navigation" />
-    <figcaption>Home &amp; live temp graph</figcaption>
-  </figure>
-  <figure style="margin:0;">
-    <img src="/assets/images/ender-screen-page7-screws.png" alt="Page 7 Bed Screws screen showing 4 corner cards around an isometric 3D bed diagram" />
-    <figcaption>Interactive Bed Screws</figcaption>
-  </figure>
-  <figure style="margin:0;">
-    <img src="/assets/images/ender-screen-page9-mesh.png" alt="Page 9 Bed Mesh screen showing color-coded heightmap heatmap and saved profiles" />
-    <figcaption>Bed Mesh Heatmap</figcaption>
-  </figure>
-  <figure style="margin:0;">
-    <img src="/assets/images/ender-screen-page11-webcam.png" alt="Page 11 Webcam stream screen with auto-refresh and FPS/age counters" />
-    <figcaption>Live Webcam Stream</figcaption>
-  </figure>
-</div>
+> **Source & design files:** [GitHub repository (pharzan/ender-s1-pro-klipper-screen)](https://github.com/pharzan/ender-s1-pro-klipper-screen) · [ender-screen.fig](/assets/files/ender-screen/ender-screen.fig) (Figma) · [ender-screen.figcraft](/assets/files/ender-screen/ender-screen.figcraft) (FigCraft source)
+
+<section
+  class="dwin-prototype"
+  data-dwin-prototype
+  data-asset-base="/assets/images/ender-screen-ui"
+  aria-label="Interactive 12-page Ender-3 S1 Pro Klipper touchscreen prototype"
+>
+  <div class="dwin-prototype-stage">
+    <div class="dwin-prototype-bezel">
+      <img
+        data-dwin-screen
+        src="/assets/images/ender-screen-ui/page1.png"
+        alt="Ender-3 S1 Pro DWIN UI — Page 01: Home Dashboard"
+      />
+      <div class="dwin-prototype-hotspots" data-dwin-hotspots-layer></div>
+    </div>
+  </div>
+  <div class="dwin-prototype-controls">
+    <select class="dwin-prototype-select" data-dwin-select aria-label="Select UI screen"></select>
+    <div class="dwin-prototype-group" role="group" aria-label="Page navigation">
+      <button type="button" class="dwin-prototype-btn" data-dwin-prev>Prev</button>
+      <button type="button" class="dwin-prototype-btn" data-dwin-next>Next</button>
+    </div>
+    <button type="button" class="dwin-prototype-btn" data-dwin-hotspots aria-pressed="false">Show hotspots</button>
+    <button type="button" class="dwin-prototype-btn" data-dwin-home>Home</button>
+    <span class="dwin-prototype-hint">Tap the screen to navigate all 12 pages</span>
+  </div>
+</section>
+<script defer src="/assets/scripts/dwin-prototype.js"></script>
 
 ### Real DWIN Quirks We Had to Solve
 
